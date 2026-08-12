@@ -1,0 +1,22 @@
+{
+  "name": "rayne-opportunities",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Global Opportunities Intelligence Platform — monorepo root",
+  "scripts": {
+    "dev": "pnpm --parallel --filter ./apps/* dev",
+    "dev:web": "pnpm --filter web dev",
+    "dev:api": "pnpm --filter api dev",
+    "build": "pnpm --filter web build && pnpm --filter api build",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "db:generate": "pnpm --filter @rayne/db generate",
+    "db:migrate": "pnpm --filter @rayne/db migrate",
+    "db:seed": "pnpm --filter @rayne/db seed",
+    "db:studio": "pnpm --filter @rayne/db studio"
+  },
+  "engines": {
+    "node": ">=18.18.0"
+  },
+  "packageManager": "pnpm@11.21.0"
+}
