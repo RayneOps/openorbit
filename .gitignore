@@ -1,32 +1,23 @@
-node_modules/
-.pnpm-store/
-
-# Next.js
-apps/web/.next/
-apps/web/out/
-apps/web/next-env.d.ts
-
-# Build output
-dist/
-build/
-
-# Env files (committed .env.example only)
+# secrets
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
 
-# Prisma / SQLite
-packages/db/prisma/dev.db
-packages/db/prisma/dev.db-journal
-packages/db/generated/
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/storage/
 
-# Logs
-*.log
-npm-debug.log*
-pnpm-debug.log*
+# node
+node_modules/
+.next/
+frontend/next-env.d.ts
+*.tsbuildinfo
 
-# Editor / OS
+# os / editors
 .DS_Store
-.vscode/*
-!.vscode/extensions.json
+Thumbs.db
+.vscode/
+.idea/

@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+/* RayneOps Hub 2.0 design system — AI agent workspace. */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Core palette */
+  --color-ink: #0a0a0a;
+  --color-paper: #ffffff;
+  --color-muted: #6b6b6b;
+  --color-faint: #a3a3a3;
+  --color-hair: #e5e5e3;
+  --color-wash: #f5f5f3;
+  --color-surface: #fafaf9;
+
+  /* Signal colours */
+  --color-signal: #16653d;    /* eligible / positive / running */
+  --color-signal-wash: #eef6f1;
+  --color-alert: #b3410e;     /* urgent / blocked / failed */
+  --color-alert-wash: #fbf1ec;
+  --color-caution: #92400e;   /* warnings / pending review */
+  --color-caution-wash: #fef9ec;
+  --color-info: #1e40af;      /* informational / in-progress */
+  --color-info-wash: #eff6ff;
+
+  /* Agent status tokens */
+  --color-agent-idle: #a3a3a3;
+  --color-agent-running: #16653d;
+  --color-agent-waiting: #92400e;
+  --color-agent-failed: #b3410e;
+  --color-agent-done: #0a0a0a;
+
+  --animate-fade-up: fade-up 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --animate-fade-in: fade-in 0.2s ease-out both;
+  --animate-shimmer: shimmer 1.4s linear infinite;
+  --animate-pulse-soft: pulse-soft 2s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes shimmer {
+  from { background-position: -400px 0; }
+  to { background-position: 400px 0; }
+}
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@layer base {
+  html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+  body { @apply bg-paper text-ink font-sans; }
+  ::selection { background: #0a0a0a; color: #fff; }
+  :focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  input, textarea, select { font: inherit; }
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-medium border border-ink
+    transition-[background-color,color,transform] duration-150 active:translate-y-px disabled:opacity-40
+    disabled:pointer-events-none select-none whitespace-nowrap cursor-pointer;
+}
+@utility btn-primary { @apply btn bg-ink text-paper hover:bg-neutral-800; }
+@utility btn-secondary { @apply btn bg-paper text-ink hover:bg-wash; }
+@utility btn-ghost { @apply btn border-transparent hover:bg-wash; }
+@utility btn-sm { @apply h-8 px-3 text-xs; }
+
+@utility field {
+  @apply w-full h-10 px-3 bg-paper border border-hair text-sm placeholder:text-faint
+    transition-colors hover:border-neutral-400 focus:border-ink focus:outline-none;
+}
+@utility field-area { @apply field h-auto py-2 leading-relaxed; }
+@utility label { @apply block text-xs font-medium uppercase tracking-[0.08em] text-muted mb-1.5; }
+
+@utility card { @apply bg-paper border border-hair transition-[border-color,transform] duration-200; }
+@utility card-interactive { @apply card hover:border-ink hover:-translate-y-px; }
+
+@utility chip {
+  @apply inline-flex items-center gap-1 h-6 px-2 text-[11px] font-medium border border-hair text-muted whitespace-nowrap;
+}
+@utility chip-ink { @apply chip border-ink text-ink; }
+@utility chip-signal { @apply chip border-signal/30 bg-signal-wash text-signal; }
+@utility chip-alert { @apply chip border-alert/30 bg-alert-wash text-alert; }
+@utility chip-caution { @apply chip border-caution/30 bg-caution-wash text-caution; }
+@utility chip-info { @apply chip border-info/30 bg-info-wash text-info; }
+
+@utility eyebrow { @apply text-[11px] font-medium uppercase tracking-[0.12em] text-muted; }
+@utility display { @apply font-display font-normal tracking-tight; }
+
+/* Agent status dot */
+@utility status-dot {
+  @apply inline-block h-2 w-2 rounded-full shrink-0;
+}
+@utility status-dot-running { @apply status-dot bg-signal animate-[pulse-soft_2s_ease-in-out_infinite]; }
+@utility status-dot-waiting { @apply status-dot bg-caution; }
+@utility status-dot-failed { @apply status-dot bg-alert; }
+@utility status-dot-done { @apply status-dot bg-ink; }
+@utility status-dot-idle { @apply status-dot bg-faint; }
+
+/* Task / workflow card */
+@utility task-card {
+  @apply card p-4 flex flex-col gap-3;
+}
+
+@utility skeleton {
+  background-color: var(--color-wash);
+  background-image: linear-gradient(90deg, transparent 0, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+  background-size: 400px 100%;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
