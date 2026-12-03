@@ -9,8 +9,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    environment: str = "development"
+    environment: str = "development"          # development | test | staging | production
     cors_origins: str = "http://localhost:3000"
+    public_site_url: str = "https://openorbit.rayneops.dev"
 
     # Supabase (service role bypasses RLS — server-side only)
     supabase_url: str = ""
@@ -36,7 +37,7 @@ class Settings(BaseSettings):
     whatsapp_phone_number_id: str = ""
 
     # Crawling
-    crawler_user_agent: str = "RayneOpsHubBot/1.0"
+    crawler_user_agent: str = "OpenOrbitBot/1.0 (+https://openorbit.rayneops.dev)"
     playwright_channel: str = ""                # "", "chrome" or "msedge"; blank = auto-detect
     crawler_timeout_seconds: int = 25
     crawler_delay_seconds: float = 1.5          # politeness delay between requests to one domain
@@ -53,8 +54,17 @@ class Settings(BaseSettings):
     dedup_fuzzy_threshold: int = 92             # above → duplicate
     dedup_ambiguous_threshold: int = 80         # between → Gemini/admin decides
 
-    # Scheduler
-    scheduler_enabled: bool = True
+    # Scheduler / workers
+    scheduler_enabled: bool = True              # jobs worker: run scheduled jobs at all
+    api_run_scheduler: bool = False             # legacy single-process mode: API also runs the scheduler
+    agent_inline_execution: bool = True         # API runs tasks it creates (dev). Set false in production.
+    agent_worker_concurrency: int = 2
+    agent_lease_seconds: int = 300
+    agent_worker_poll_seconds: float = 5.0
+    browser_worker_enabled: bool = False        # true: JS/Playwright sources are crawled by the browser worker only
+
+    # Notifications
+    telegram_notify_unverified_chat_ids: bool = False  # chat IDs typed into the profile are not verified
     job_crawl_high_priority_minutes: int = 360
     job_crawl_normal_minutes: int = 720
     job_crawl_low_minutes: int = 1440
@@ -111,6 +121,33 @@ class Settings(BaseSettings):
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+    def problems(self, service: str) -> list[str]:
+        """Configuration problems that must stop `service` from starting.
+
+        service: api | jobs | browser
+        Optional integrations (Gemini, Firecrawl, SMTP, Telegram, WhatsApp) are never listed here;
+        they degrade gracefully and report `not_configured`.
+        """
+        out: list[str] = []
+        if self.environment not in ("development", "test", "staging", "production"):
+            out.append(f"ENVIRONMENT must be development|test|staging|production, got {self.environment!r}")
+        needs_db = service in ("jobs", "browser") or self.environment == "production"
+        if needs_db and not self.supabase_configured:
+            out.append("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required")
+        if self.supabase_configured and self.supabase_key_kind == "publishable":
+            out.append("SUPABASE_SERVICE_ROLE_KEY is a publishable/anon key; the backend needs the secret key")
+        if self.supabase_url and not self.supabase_url.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+            out.append("SUPABASE_URL must be an https:// URL")
+        if self.environment == "production":
+            if any(o.strip() in ("*", "") for o in self.cors_origins.split(",")):
+                out.append("CORS_ORIGINS must list explicit origins in production")
+            if self.api_run_scheduler and service == "api":
+                out.append("API_RUN_SCHEDULER must be false in production; run the jobs worker instead")
+        if self.agent_lease_seconds < 30:
+            out.append("AGENT_LEASE_SECONDS must be >= 30")
+        return out
 
 
 @lru_cache

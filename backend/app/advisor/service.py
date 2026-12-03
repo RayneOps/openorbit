@@ -1,4 +1,4 @@
-"""RayneOps Advisor. Gemini handles conversation and interpretation; the database search and the
+"""OpenOrbit Advisor. Gemini handles conversation and interpretation; the database search and the
 matching engine decide which opportunities are shown and how well they fit."""
 
 from app.ai.prompts import advisor as advisor_prompt

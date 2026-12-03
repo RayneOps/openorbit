@@ -1,127 +1,127 @@
-# RayneOps Hub
+# OpenOrbit
 
-An opportunity intelligence platform. It continuously discovers scholarships, fellowships, grants, hackathons, competitions, accelerators and other opportunities across the web. Gemini structures them, the backend validates them, and a deterministic matching engine connects them to each user's profile and projects.
+**OpenOrbit** (formerly *RayneOps Hub*) is an opportunity-intelligence and application platform by
+**RayneOps**, live at <https://openorbit.rayneops.dev>. It discovers scholarships, fellowships, grants,
+hackathons, competitions, accelerators and other opportunities, structures them with AI, validates and
+deduplicates them, and matches them to each user's profile and projects. It serves students, founders,
+researchers and organisations.
 
-> **Crawlers discover. Gemini understands. The backend validates. Supabase stores. The matching engine personalizes. The dashboard presents.**
+> Crawlers discover. AI understands. The backend validates. Supabase stores. The matching engine
+> personalizes. The web app (and soon Telegram) presents.
 
-```
-SCHEDULER (APScheduler) ─► DISCOVERY ENGINE
-                             ├─ known sources: Scrapy · Crawlee · Playwright  (fallback: BeautifulSoup · Firecrawl)
-                             └─ search discovery: Firecrawl search or Gemini + Google Search grounding
-                                     │
-                              raw_pages (cleaned, hashed, relevance-scored)
-                                     │
-                     Gemini classification (light model) → extraction (JSON)
-                                     │
-                     Pydantic validation → business validation (dates, URLs, taxonomy, geo)
-                                     │
-                     deduplication (URL · application URL · fingerprint · fuzzy · AI for ambiguous)
-                                     │
-                     competitiveness (evidence-based) → verification → Supabase
-                                     │
-                     matching engine (profile + project) → Next.js dashboard
-```
+**Status:** Phase 0 (stabilisation) complete. See `docs/OPENORBIT_PHASE0_IMPLEMENTATION_REPORT.md` for
+what works, what is limited and what comes next. The original audit is `docs/OPENORBIT_REPOSITORY_AUDIT.md`.
 
 ## Repository layout
 
-| Path | What |
-|---|---|
-| `supabase/migrations/` | Schema, enums, indexes, triggers, RLS policies, SQL functions |
-| `supabase/seed.sql` | Production-safe seed: crawl sources + discovery queries (no opportunities) |
-| `supabase/seed_demo.sql` | **Dev only.** Three fictional opportunities flagged `is_demo = true` |
-| `backend/app/crawlers/` | Scrapy (subprocess), Crawlee, Playwright, Firecrawl, BeautifulSoup, manager, search discovery |
-| `backend/app/ai/` | Provider abstraction (`provider.py`), Gemini implementation, Pydantic schemas, prompt templates (`prompts/`) |
-| `backend/app/processing/` | Pipeline, normalization/validation, dedup, verification, competitiveness, geo data |
-| `backend/app/matching/` | Deterministic matching engine |
-| `backend/app/search/` | Natural-language query parser + server-side search |
-| `backend/app/advisor/` | RayneOps Advisor (6 modes) |
-| `backend/app/notifications/` | Email / Telegram / WhatsApp Business providers + event generation |
-| `backend/app/jobs.py`, `scheduler.py` | Scheduled jobs and APScheduler wiring |
-| `frontend/` | Next.js App Router + TypeScript + Tailwind v4 |
+| Path | What | Deploys as |
+|---|---|---|
+| `frontend/` | Next.js 15 App Router + TypeScript + Tailwind v4 (marketing page + product app) | Web (e.g. Vercel) |
+| `backend/app/` | FastAPI API, AI providers, crawlers, pipeline, matching, search, agents, notifications | API container |
+| `backend/app/workers/jobs_worker.py` | Scheduled jobs + durable agent task runner | Jobs worker container |
+| `backend/app/workers/browser_worker.py` | Only backend process that launches Chromium (JS-source crawling) | Browser worker container |
+| `supabase/migrations/` | Schema, RLS, SQL functions (`0001`–`0005`) | Applied to Supabase |
+| `supabase/tests/` | **Test-only** Supabase stubs + RLS assertions for disposable databases | Never deployed |
+| `scripts/test_migrations.sh` | Disposable Postgres/PostgREST migration + RLS harness | Local / CI |
+| `Telegram Bots/opsfill/` | **Owner-only** Apply Agent prototype (Telegram + Playwright form filling) | Separate process |
+| `docs/` | Audit, Phase 0 report, environment variables | — |
+
+## Process boundaries
+
+```
+ Browser ──► Web (Next.js) ──► API (FastAPI) ──► Supabase/Postgres ◄── Jobs worker (scheduler, agent tasks)
+                                                       ▲
+                                                       └────────── Browser worker (Playwright crawls)
+ Telegram ──► Apply Agent prototype (owner-only, own Chromium; joins the shared backend in a later phase)
+```
+
+- The **API never runs the scheduler** by default (`API_RUN_SCHEDULER=false`). Scheduled jobs take a database
+  lease per job so a second worker or a dev API cannot run the same job twice.
+- **Agent tasks are durable rows.** They are claimed atomically with leases, recovered after a crash,
+  cancellable between steps, and resumable after approval. In development the API can run them inline
+  (`AGENT_INLINE_EXECUTION=true`). In production, set it to `false` and run the jobs worker.
+- Untrusted browser automation never runs inside an API request.
 
 ## Setup
 
 ### 1. Supabase
-
 1. Create a Supabase project.
-2. In the SQL editor, run in order: `supabase/migrations/0001_init.sql`, `supabase/migrations/0002_functions.sql`, `supabase/seed.sql`.
-   Optional for local development only: `supabase/seed_demo.sql`.
-3. Auth → URL configuration: set the Site URL to your frontend URL, and add `<frontend>/auth/callback` to the redirect URLs.
-4. Sign up through the app, then make yourself admin in the SQL editor:
-   ```sql
-   update public.profiles set role = 'admin' where email = 'you@example.com';
-   ```
-   After that, promote other admins from **Admin → Users**.
+2. Run, in order, in the SQL editor: `supabase/migrations/0001_init.sql`, `0002_functions.sql`,
+   `0003_workspaces_agents_monitors.sql`, `0004_search_monitors_phase2.sql`, `0005_phase0_reconcile.sql`,
+   then `supabase/seed.sql`. `0004` and `0005` are idempotent, so re-running them is safe.
+   `supabase/seed_demo.sql` is optional and for development only.
+3. Auth → URL configuration: Site URL `https://openorbit.rayneops.dev` (or your frontend URL), and add
+   `<frontend>/auth/callback` to the redirect URLs.
+4. Sign up, then make yourself admin:
+   `update public.profiles set role = 'admin' where email = 'you@example.com';`
 
-### 2. Backend (FastAPI, Python 3.11+)
+**Existing database at 0001–0003:** back up first (Supabase dashboard → Database → Backups), then run
+`0004` and `0005`. Existing rows are preserved; this is tested in `scripts/test_migrations.sh`.
 
+### 2. Backend (Python 3.11+)
 ```bash
 cd backend
-python -m venv .venv && . .venv/bin/activate      # Windows: .venv\Scripts\activate
+python -m venv .venv && . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-playwright install chromium                         # for JS-rendered sources
-cp .env.example .env                                # fill in SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY
-uvicorn app.main:app --reload --port 8000
-pytest                                              # deterministic test suite
+playwright install chromium
+cp .env.example .env                                  # see docs/ENVIRONMENT_VARIABLES.md
+uvicorn app.main:app --reload --port 8000             # API
+python -m app.workers.jobs_worker                     # jobs worker (separate terminal)
+python -m app.workers.browser_worker                  # optional: browser worker (BROWSER_WORKER_ENABLED=true)
 ```
+Without `GEMINI_API_KEY` the API still runs. AI endpoints return `503 not_configured` and the UI says so.
 
-If `playwright install chromium` can't download (slow or unstable network), skip it. The Playwright crawler automatically falls back to an installed Chrome or Edge. You can also force one with `PLAYWRIGHT_CHANNEL=chrome` or `msedge`.
-
-Without `GEMINI_API_KEY` the API still runs. AI endpoints return `503 not_configured` and the UI shows a configuration notice; no feature pretends to work.
-
-### 3. Frontend (Next.js)
-
+### 3. Frontend
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local     # NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, NEXT_PUBLIC_API_URL
+cp .env.example .env.local       # NEXT_PUBLIC_* only — never secrets (the build refuses a secret key)
 npm run dev
-npm test
 ```
 
-On a low-memory machine (npm "JavaScript heap out of memory") or a flaky connection (`ECONNRESET`), close other apps and use:
-`npm install --prefer-offline --maxsockets=1 --fetch-retries=8`
-
-## Deployment
-
-- **Frontend → Vercel.** Set the root directory to `frontend/` and add the `NEXT_PUBLIC_*` variables.
-- **Backend → any long-running Python host** (Railway, Render, Fly.io, a VM). Use `backend/Dockerfile`. Crawlers and the scheduler need a persistent process; don't run them on serverless functions. Run **one** instance while the in-process scheduler and rate limiter are in use (see Scaling).
-- **Supabase → hosted.** Enable point-in-time recovery or scheduled backups.
-
-## Environment variables
-
-| Variable | Where | Secret |
-|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | frontend | no (RLS protects data) |
-| `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_SITE_URL` | frontend | no |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | backend | **yes** |
-| `GEMINI_API_KEY` | backend | **yes** |
-| `DATABASE_URL` | backend (optional, unused in V1) | **yes** |
-| `FIRECRAWL_API_KEY` | backend (optional) | **yes** |
-| `SMTP_*`, `TELEGRAM_BOT_TOKEN`, `WHATSAPP_*` | backend (optional) | **yes** |
-| `JOB_*_MINUTES` | backend | no. Scheduler intervals, all configurable |
-
-Secrets are never sent to the browser, logged (`logging_utils.redact`), or returned by the API. `.env` files are git-ignored.
-
-## Key design decisions
-
-- **Gemini never does deterministic work.** Dates, eligibility, filtering, dedup, permissions and scoring are plain Python. Gemini handles classification, extraction, interpretation and conversation.
-- **Never trust raw AI output.** Every response is parsed into a Pydantic model (one automatic repair attempt), then business-validated (`processing/normalize.py`) before insertion.
-- **Accurate + incomplete over complete + fabricated.** Unknown prize → `null`; no published evidence → competitiveness `Unknown` with no score; applicant counts are never estimated.
-- **Match score = alignment, not odds.** Hard eligibility blockers (age, nationality, academic level, CGPA, passed deadline) cap the score at 25.
-- **Cost control.** Pages are cleaned (nav/footer stripped, duplicate lines removed) and relevance-scored before AI. Unchanged pages (same URL + content hash) are never reprocessed. Identical content is reused. A cheap light-model classification gate runs before full extraction, and only the densest section is sent. Every call is logged in `ai_usage_log`.
-- **Crawler choice per source.** `auto` → Playwright for JS sites, Scrapy for large static sites, Crawlee for medium sites, BeautifulSoup for small ones. BeautifulSoup and Firecrawl are fallbacks. User-submitted URLs only ever go through the SSRF-hardened BeautifulSoup fetcher.
-- **Respectful crawling.** robots.txt is honoured, requests are rate-limited per domain, the user agent is identifiable, and anti-bot challenges are skipped, never bypassed.
-- **SSRF protection.** http(s) only, no credentials, standard ports only, DNS-resolved IPs must be public, and redirects are re-validated on every hop. Playwright subrequests are validated too.
-- **Provider abstraction.** `app/ai/provider.py` defines the interface. A second provider, or extra *authorized* Gemini keys, can be added in `get_ai()`.
-
-## Scaling path
-
-- Replace APScheduler with a queue (e.g. Redis + RQ/Celery, or Cloud Tasks). Job bodies in `app/jobs.py` are already independent functions.
-- Move rate limiting to Redis before running more than one backend instance.
-- Add pgvector embeddings for semantic matching and duplicate detection once the dataset grows.
+### 4. Telegram Apply Agent prototype (owner-only)
+See `Telegram Bots/opsfill/README.md`. Submission is **disabled** unless `OPSFILL_SUBMISSION=enabled`.
 
 ## Testing
 
-- `backend/tests`: schema validation, normalization, dedup, matching/eligibility, deadlines, verification, competitiveness, NL search, URL canonicalization, content cleaning, SSRF.
-- `frontend/src/__tests__`: opportunity card, filters → query mapping, NL-filter mapping, formatting.
+| Suite | Command | Needs |
+|---|---|---|
+| Backend unit | `cd backend && python -m pytest` | — |
+| Migrations + RLS (disposable DB) | `bash scripts/test_migrations.sh` | Docker |
+| Backend integration (real code ↔ Postgres/PostgREST) | `cd backend && OPENORBIT_DB_TESTS=1 python -m pytest -m db` | the harness above running |
+| Frontend | `cd frontend && npx tsc --noEmit && npm test && npm run build` | — |
+| Telegram prototype | `cd "Telegram Bots/opsfill" && python -m pytest` | Playwright Chromium |
+
+Remove the disposable containers with `bash scripts/test_migrations.sh --down`.
+
+## Deployment
+
+| Component | Image / build | Start | Health |
+|---|---|---|---|
+| Web | `cd frontend && npm ci && npm run build` | `npm start` | `GET /` |
+| API | `docker build backend` | default `CMD` (uvicorn, `--proxy-headers`) | `GET /api/health` (Docker `HEALTHCHECK` included) |
+| Jobs worker | same image | `python -m app.workers.jobs_worker` | `python -m app.workers.jobs_worker --check` |
+| Browser worker | same image | `python -m app.workers.browser_worker` | `python -m app.workers.browser_worker --check` |
+| Telegram prototype | `pip install -r requirements.txt && playwright install chromium` | `python bot.py` (one instance per token) | process liveness |
+
+- Workers and the Telegram bot need always-on hosts. Serverless functions are not suitable.
+- Run the browser worker and the Telegram bot on networks without routes to private ranges or cloud
+  metadata. The in-process URL checks are a second layer of protection.
+- Keep `WEB_CONCURRENCY=1` for the API while rate limiting is in-memory.
+
+## Key design decisions
+
+- **AI never does deterministic work.** Dates, eligibility, filtering, dedup, permissions and scoring are plain
+  Python. AI handles classification, extraction, interpretation and conversation.
+- **Never trust raw AI output.** Every response is parsed into Pydantic and business-validated before it is stored.
+- **Accurate + incomplete over complete + fabricated.** Unknown stays `null`; applicant counts are never estimated.
+- **Match score = alignment, not odds.** Hard eligibility blockers cap the score.
+- **SSRF protection** on every fetch (backend crawlers and the Apply Agent's browser), with redirects re-validated.
+- **Service-role queries always filter by owner.** The backend bypasses RLS, so ownership is enforced in code
+  and RLS is tested separately.
+- **Submission requires explicit, state-bound approval.** The server-side switch is off by default.
+
+## Environment variables
+
+See `docs/ENVIRONMENT_VARIABLES.md` for the authoritative list. `.env` files are git-ignored; only
+`.env.example` templates are committed.

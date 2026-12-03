@@ -153,7 +153,7 @@ function Advisor() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-baseline gap-3">
               <button className="text-xs underline md:hidden" onClick={() => setSidebarOpen(true)}>History</button>
-              <h1 className="display text-2xl leading-none">RayneOps Advisor</h1>
+              <h1 className="display text-2xl leading-none">OpenOrbit Advisor</h1>
             </div>
           </div>
           <div className="mt-3 flex gap-1 overflow-x-auto pb-1" role="tablist">
@@ -190,7 +190,7 @@ function Advisor() {
               <div className="py-10 animate-fade-up">
                 <p className="display text-4xl leading-tight">{currentMode.hint}</p>
                 <p className="mt-3 text-sm text-muted">
-                  I ask follow-up questions only when they change what fits. Results come from the RayneOps database; match scores reflect alignment, never your odds of winning.
+                  I ask follow-up questions only when they change what fits. Results come from the OpenOrbit database; match scores reflect alignment, never your odds of winning.
                 </p>
                 <div className="mt-6 flex flex-wrap gap-2">
                   {STARTERS[mode].map((s) => <button key={s} className="chip hover:border-ink hover:text-ink" onClick={() => send(s)}>{s}</button>)}
@@ -216,7 +216,7 @@ function Advisor() {
               <div className="flex items-center gap-2 text-sm text-muted animate-fade-in"><Spinner /> Thinking…</div>
             )}
             {error && (error.notConfigured || error.unreachable
-              ? <ConfigNotice service="AI Advisor" detail="The advisor runs on the RayneOps backend with Gemini. It is not reachable or GEMINI_API_KEY is not set." />
+              ? <ConfigNotice service="AI Advisor" detail="The advisor runs on the OpenOrbit backend with Gemini. It is not reachable or GEMINI_API_KEY is not set." />
               : <p className="text-sm text-alert" role="alert">{error.message}</p>)}
             <div ref={bottom} />
           </div>
@@ -227,7 +227,7 @@ function Advisor() {
             <textarea
               className="field-area max-h-40 min-h-11 flex-1 resize-none"
               rows={1}
-              placeholder="Message RayneOps Advisor…"
+              placeholder="Message OpenOrbit Advisor…"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(draft); } }}

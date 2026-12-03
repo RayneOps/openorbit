@@ -65,7 +65,7 @@ export default function ProjectPage() {
             </label>
           </div>
           {error ? (error.notConfigured || error.unreachable
-            ? <ConfigNotice service="Matching engine" detail="Project matching runs on the RayneOps backend, which is not reachable or not configured." />
+            ? <ConfigNotice service="Matching engine" detail="Project matching runs on the OpenOrbit backend, which is not reachable or not configured." />
             : <ErrorNotice message={error.message} />)
             : !results ? <div className="space-y-3"><CardSkeleton count={3} /></div>
             : results.length === 0 ? <EmptyState title="No matches yet" body="Add industry, technologies and stage to the project, or check back as new opportunities are discovered." />

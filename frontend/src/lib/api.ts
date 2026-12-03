@@ -2,7 +2,7 @@
 
 import { getSupabase } from "@/lib/supabase/client";
 
-/** Error from the RayneOps backend. `notConfigured` means a server-side service lacks credentials. */
+/** Error from the OpenOrbit backend. `notConfigured` means a server-side service lacks credentials. */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -40,7 +40,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       },
     });
   } catch {
-    throw new ApiError("The RayneOps backend is unreachable", 0);
+    throw new ApiError("The OpenOrbit backend is unreachable", 0);
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {

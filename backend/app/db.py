@@ -25,3 +25,8 @@ async def get_db() -> AsyncClient:
     if _client is None:
         _client = await acreate_client(settings.supabase_url, settings.supabase_service_role_key)
     return _client
+
+
+def data_of(res):
+    """`.maybe_single().execute()` returns None (not an empty response) when no row matches."""
+    return res.data if res is not None else None

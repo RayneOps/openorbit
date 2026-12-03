@@ -35,8 +35,8 @@ export default async function Home() {
     <div className="min-h-dvh">
       <header className="mx-auto flex h-16 max-w-6xl items-center justify-between border-b border-ink px-4 sm:px-8">
         <span className="flex items-baseline gap-1.5">
-          <span className="display text-2xl leading-none">RayneOps</span>
-          <span className="text-[11px] font-medium uppercase tracking-[0.18em]">Hub</span>
+          <span className="display text-2xl leading-none">OpenOrbit</span>
+          <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-muted">by RayneOps</span>
         </span>
         <nav className="flex items-center gap-2">
           {signedIn ? (
@@ -60,7 +60,7 @@ export default async function Home() {
           </div>
           <div className="animate-fade-up" style={{ animationDelay: "80ms" }}>
             <p className="text-lg leading-relaxed text-muted">
-              RayneOps Hub continuously discovers scholarships, fellowships, competitions, grants, hackathons and other
+              OpenOrbit continuously discovers scholarships, fellowships, competitions, grants, hackathons and other
               opportunities across the web.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">

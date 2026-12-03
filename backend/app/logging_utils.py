@@ -4,17 +4,27 @@ import logging
 import re
 from typing import Any
 
-logger = logging.getLogger("rayneops")
+logger = logging.getLogger("openorbit")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+# httpx/httpcore log every request URL at INFO. Telegram Bot API URLs contain the bot token
+# (https://api.telegram.org/bot<token>/...), so these loggers must stay at WARNING.
+for _noisy in ("httpx", "httpcore", "hpack", "urllib3"):
+    logging.getLogger(_noisy).setLevel(logging.WARNING)
 
 _SECRET_PATTERNS = [
+    re.compile(r"bot\d{6,12}:[A-Za-z0-9_\-]{30,}"),                       # Telegram bot token in URLs
+    re.compile(r"\b\d{6,12}:AA[A-Za-z0-9_\-]{30,}\b"),                   # bare Telegram bot token
+    re.compile(r"nvapi-[A-Za-z0-9_\-]{20,}"),                            # NVIDIA API keys
+    re.compile(r"sb_(secret|publishable)_[A-Za-z0-9_\-]{10,}"),          # Supabase keys
+    re.compile(r"(?i)bearer\s+[A-Za-z0-9._\-]{16,}"),                    # before the generic rule below
     re.compile(r"(key|token|secret|password|authorization)[\"']?\s*[:=]\s*[\"']?[^\s\"',]+", re.I),
-    re.compile(r"AIza[0-9A-Za-z_\-]{20,}"),         # Google API keys
+    re.compile(r"AIza[0-9A-Za-z_\-]{20,}"),                              # Google API keys
     re.compile(r"eyJ[0-9A-Za-z_\-]+\.[0-9A-Za-z_\-]+\.[0-9A-Za-z_\-]+"),  # JWTs
 ]
 
 
 def redact(text: str) -> str:
+    text = str(text)
     for pattern in _SECRET_PATTERNS:
         text = pattern.sub("[REDACTED]", text)
     return text

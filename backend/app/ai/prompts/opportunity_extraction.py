@@ -2,7 +2,7 @@ from datetime import date
 
 from app.ai.prompts._shared import TAXONOMY, TRUTH_RULES, page_block
 
-SYSTEM = f"""You extract structured opportunity records from web pages for RayneOps Hub.
+SYSTEM = f"""You extract structured opportunity records from web pages for OpenOrbit.
 {TAXONOMY}
 {TRUTH_RULES}
 Field guidance:

@@ -33,13 +33,13 @@ export default function SettingsPage() {
           {
             title: "Notifications",
             desc: "Configure email, Telegram, and in-app notification preferences.",
-            href: "/settings/notifications",
+            href: "/profile#notifications",
             icon: "M15 17h5l-1.405-1.405A2.032 2.032 0 0 1 18 14.158V11a6.002 6.002 0 0 0-4-5.659V5a2 2 0 1 0-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 1 1-6 0v-1m6 0H9",
           },
           {
             title: "Connected accounts",
-            desc: "Manage email provider connections used by the Email Agent.",
-            href: "/settings/connections",
+            desc: "Email provider connections for the Email Agent (not available yet).",
+            href: "/communications",
             icon: "M13.828 10.172a4 4 0 0 0-5.656 0l-4 4a4 4 0 1 0 5.656 5.656l1.102-1.101m-.758-4.899a4 4 0 0 0 5.656 0l4-4a4 4 0 0 0-5.656-5.656l-1.1 1.1",
           },
           {
@@ -65,7 +65,7 @@ export default function SettingsPage() {
 
       <div className="border-t border-hair pt-4 text-xs text-faint">
         <p>Signed in as {email}</p>
-        <p className="mt-1">RayneOps Hub 2.0 — Private Alpha</p>
+        <p className="mt-1">OpenOrbit — Private Alpha · a RayneOps product</p>
       </div>
     </div>
   );

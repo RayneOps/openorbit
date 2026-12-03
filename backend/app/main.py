@@ -1,7 +1,10 @@
-"""RayneOps Hub API.
+"""OpenOrbit API (a RayneOps product; formerly "RayneOps Hub").
 
-Crawlers discover. Gemini understands. The backend validates. Supabase stores.
-The matching engine personalizes. The dashboard presents.
+Crawlers discover. AI understands. The backend validates. Supabase stores.
+The matching engine personalizes. The web app and Telegram present.
+
+This process serves HTTP only. Scheduled jobs and agent tasks run in the jobs worker
+(`python -m app.workers.jobs_worker`). Set API_RUN_SCHEDULER=true only for single-process development.
 """
 
 from contextlib import asynccontextmanager
@@ -22,10 +25,17 @@ from app.security.rate_limit import rate_limit
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     settings = get_settings()
+    problems = settings.problems("api")
+    if problems:
+        message = "Configuration problems: " + "; ".join(problems)
+        if settings.environment == "production":
+            raise RuntimeError(message)  # refuse to start a misconfigured production API
+        logger.error(message)
     if settings.supabase_configured and settings.supabase_key_kind != "secret":
         logger.error("SUPABASE_SERVICE_ROLE_KEY is not a secret/service_role key; backend writes will be "
                      "blocked by RLS. Use the secret key from Supabase → Project Settings → API Keys.")
-    if settings.supabase_configured:
+    if settings.supabase_configured and settings.api_run_scheduler:
+        logger.warning("API_RUN_SCHEDULER=true: running scheduled jobs inside the API (development mode)")
         start_scheduler()
     yield
     shutdown_scheduler()
@@ -33,8 +43,9 @@ async def lifespan(_: FastAPI):
 
 settings = get_settings()
 app = FastAPI(
-    title="RayneOps Hub API",
-    version="1.0.0",
+    title="OpenOrbit API",
+    description="OpenOrbit by RayneOps — opportunity intelligence and application platform.",
+    version="1.1.0",
     lifespan=lifespan,
     docs_url="/docs" if settings.environment != "production" else None,
     redoc_url=None,

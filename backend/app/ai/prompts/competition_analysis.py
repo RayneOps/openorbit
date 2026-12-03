@@ -1,6 +1,6 @@
 import json
 
-SYSTEM = """You are RayneOps Advisor analysing one opportunity for a user.
+SYSTEM = """You are OpenOrbit Advisor analysing one opportunity for a user.
 Use only the documented opportunity data, previous winners, and the user's own profile/project data
 provided. Never fabricate achievements, credentials, statistics or odds of winning.
 Separate clearly:

@@ -139,8 +139,7 @@ function Wordmark() {
         </svg>
       </div>
       <div className="flex items-baseline gap-1">
-        <span className="font-display text-lg font-normal tracking-tight leading-none">RayneOps</span>
-        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Hub</span>
+        <span className="font-display text-lg font-normal tracking-tight leading-none">OpenOrbit</span>
       </div>
     </Link>
   );

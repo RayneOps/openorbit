@@ -7,9 +7,12 @@ const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "-
 const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono" });
 
 export const metadata: Metadata = {
-  title: { default: "RayneOps Hub", template: "%s · RayneOps Hub" },
+  title: { default: "OpenOrbit", template: "%s · OpenOrbit" },
+  applicationName: "OpenOrbit",
+  authors: [{ name: "RayneOps" }],
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://openorbit.rayneops.dev"),
   description:
-    "Opportunity intelligence: scholarships, fellowships, competitions, grants, hackathons and more — discovered, understood and matched to you.",
+    "OpenOrbit by RayneOps — opportunity intelligence: scholarships, fellowships, competitions, grants, hackathons and more — discovered, understood and matched to you.",
 };
 
 export const viewport: Viewport = { themeColor: "#ffffff", width: "device-width", initialScale: 1 };

@@ -189,7 +189,7 @@ export default function CommandCenterPage() {
             recError.notConfigured || recError.unreachable ? (
               <ConfigNotice
                 service="Matching engine"
-                detail="Recommendations require the RayneOps backend to be running and configured."
+                detail="Recommendations require the OpenOrbit backend to be running and configured."
               />
             ) : <ErrorNotice message={recError.message} />
           ) : !recs ? (

@@ -151,13 +151,21 @@ async def crawl_source(source: dict) -> dict:
             "errors": all_errors[:10]}
 
 
-async def crawl_due_sources(priority: str | None = None) -> list[dict]:
+def needs_browser(source: dict) -> bool:
+    """True when this source is crawled with Playwright (runs in the browser worker if one is enabled)."""
+    return "playwright" in choose_chain(source)[:1]
+
+
+async def crawl_due_sources(priority: str | None = None, browser: bool | None = None) -> list[dict]:
+    """browser=None: all due sources; True: only Playwright sources; False: only non-browser sources."""
     db = await get_db()
     now = datetime.now(timezone.utc).isoformat()
     query = db.table("sources").select("*").eq("enabled", True).or_(f"next_crawl.is.null,next_crawl.lte.{now}")
     if priority:
         query = query.eq("priority", priority)
     sources = (await query.execute()).data or []
+    if browser is not None:
+        sources = [s for s in sources if needs_browser(s) == browser]
     results = []
     for source in sources:
         if source.get("status") == "running":

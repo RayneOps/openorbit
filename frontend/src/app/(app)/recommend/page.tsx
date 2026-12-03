@@ -55,7 +55,7 @@ export default function RecommendPage() {
           <Field label="Short description (optional)"><textarea className="field-area" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} /></Field>
           <Field label="Why is it useful? (optional)"><textarea className="field-area" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} /></Field>
           {error && (error.notConfigured || error.unreachable
-            ? <ConfigNotice service="Submission pipeline" detail="Submissions are processed by the RayneOps backend, which is not reachable or not configured." />
+            ? <ConfigNotice service="Submission pipeline" detail="Submissions are processed by the OpenOrbit backend, which is not reachable or not configured." />
             : <p className="text-sm text-alert" role="alert">{error.message}</p>)}
           {done && <p className="border border-signal bg-signal-wash p-3 text-sm text-signal animate-fade-in">Thanks — your submission is being processed.</p>}
           <button className="btn-primary" disabled={busy}>{busy ? <Spinner /> : "Submit for review"}</button>

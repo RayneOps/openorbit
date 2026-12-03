@@ -338,7 +338,7 @@ export default function OpportunityPage() {
 
         <aside className="space-y-4 lg:sticky lg:top-8 lg:self-start">
           {matchError && (matchError.notConfigured || matchError.unreachable)
-            ? <ConfigNotice service="Matching engine" detail="Match explanations come from the RayneOps backend, which is not reachable." />
+            ? <ConfigNotice service="Matching engine" detail="Match explanations come from the OpenOrbit backend, which is not reachable." />
             : <MatchPanel title="Why it matches me" match={match} loading={matchLoading} />}
           {projects.length > 0 ? (
             <div className="space-y-2">

@@ -1,17 +1,36 @@
 """Monitor endpoints — persistent search specifications that run on a schedule."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.agents.monitor_runner import SUPPORTED_FREQUENCIES, next_run_at
 from app.auth import CurrentUser, get_current_user
-from app.db import get_db
+from app.db import data_of, get_db
 from app.logging_utils import log_event
+from app.search.spec import SearchSpec
 
 router = APIRouter(tags=["monitors"])
 
-MONITOR_FREQUENCIES = {"daily": 24, "weekly": 168, "custom": None}
+FREQ_PATTERN = "^(hourly|daily|weekly|custom)$"
+
+
+def _check_frequency(frequency: str | None, custom_cron: str | None) -> None:
+    if frequency == "custom" or custom_cron:
+        raise HTTPException(422, "Custom (cron) monitor schedules are not supported yet. "
+                                 f"Use one of: {', '.join(SUPPORTED_FREQUENCIES)}.")
+
+
+def _check_spec(spec: dict) -> dict:
+    try:
+        parsed = SearchSpec.model_validate({**spec, "mode": "db"})
+    except Exception as exc:  # noqa: BLE001
+        raise HTTPException(422, f"Invalid search_spec: {str(exc)[:300]}") from None
+    errors = parsed.validate_hard_filters()
+    if errors:
+        raise HTTPException(422, "; ".join(errors))
+    return parsed.model_dump(mode="json", exclude={"workspace_id"})
 
 
 # ---------------------------------------------------------------------------
@@ -23,7 +42,7 @@ class MonitorCreate(BaseModel):
     description: str | None = Field(default=None, max_length=1000)
     instructions: str | None = Field(default=None, max_length=4000)
     search_spec: dict = Field(default_factory=dict)
-    frequency: str = Field(default="daily", pattern="^(daily|weekly|custom)$")
+    frequency: str = Field(default="daily", pattern=FREQ_PATTERN)
     custom_cron: str | None = None
     workspace_id: str | None = None
     notify_email: bool = True
@@ -34,7 +53,7 @@ class MonitorUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=200)
     description: str | None = None
     search_spec: dict | None = None
-    frequency: str | None = Field(default=None, pattern="^(daily|weekly|custom)$")
+    frequency: str | None = Field(default=None, pattern=FREQ_PATTERN)
     custom_cron: str | None = None
     notify_email: bool | None = None
     notify_in_app: bool | None = None
@@ -45,11 +64,7 @@ class MonitorUpdate(BaseModel):
 # ---------------------------------------------------------------------------
 
 def _next_run(frequency: str) -> str:
-    now = datetime.now(timezone.utc)
-    if frequency == "weekly":
-        return (now + timedelta(hours=168)).isoformat()
-    # daily (default)
-    return (now + timedelta(hours=24)).isoformat()
+    return next_run_at(frequency)
 
 
 # ---------------------------------------------------------------------------
@@ -75,6 +90,8 @@ async def list_monitors(
 
 @router.post("/monitors", status_code=201)
 async def create_monitor(body: MonitorCreate, user: CurrentUser = Depends(get_current_user)):
+    _check_frequency(body.frequency, body.custom_cron)
+    spec = _check_spec(body.search_spec)
     db = await get_db()
 
     # Limit: 50 active monitors per user
@@ -87,9 +104,9 @@ async def create_monitor(body: MonitorCreate, user: CurrentUser = Depends(get_cu
         raise HTTPException(429, "Monitor limit reached (50 active monitors)")
 
     if body.workspace_id:
-        ws = (await db.table("workspaces").select("id")
-              .eq("id", body.workspace_id).eq("owner_id", user.id)
-              .maybe_single().execute()).data
+        ws = data_of(await db.table("workspaces").select("id")
+                     .eq("id", body.workspace_id).eq("owner_id", user.id)
+                     .maybe_single().execute())
         if not ws:
             raise HTTPException(404, "Workspace not found")
 
@@ -99,9 +116,8 @@ async def create_monitor(body: MonitorCreate, user: CurrentUser = Depends(get_cu
         "name": body.name,
         "description": body.description,
         "instructions": body.instructions,
-        "search_spec": body.search_spec,
+        "search_spec": spec,
         "frequency": body.frequency,
-        "custom_cron": body.custom_cron,
         "status": "active",
         "next_run_at": _next_run(body.frequency),
         "notify_email": body.notify_email,
@@ -115,10 +131,10 @@ async def create_monitor(body: MonitorCreate, user: CurrentUser = Depends(get_cu
 @router.get("/monitors/{monitor_id}")
 async def get_monitor(monitor_id: str, user: CurrentUser = Depends(get_current_user)):
     db = await get_db()
-    row = (await db.table("monitors").select("*")
-           .eq("id", monitor_id).eq("user_id", user.id)
-           .neq("status", "deleted")
-           .maybe_single().execute()).data
+    row = data_of(await db.table("monitors").select("*")
+                  .eq("id", monitor_id).eq("user_id", user.id)
+                  .neq("status", "deleted")
+                  .maybe_single().execute())
     if not row:
         raise HTTPException(404, "Monitor not found")
     runs = (await db.table("monitor_runs")
@@ -133,15 +149,18 @@ async def get_monitor(monitor_id: str, user: CurrentUser = Depends(get_current_u
 @router.patch("/monitors/{monitor_id}")
 async def update_monitor(monitor_id: str, body: MonitorUpdate,
                          user: CurrentUser = Depends(get_current_user)):
+    _check_frequency(body.frequency, body.custom_cron)
     db = await get_db()
-    existing = (await db.table("monitors").select("id,status")
-                .eq("id", monitor_id).eq("user_id", user.id)
-                .maybe_single().execute()).data
+    existing = data_of(await db.table("monitors").select("id,status")
+                       .eq("id", monitor_id).eq("user_id", user.id)
+                       .maybe_single().execute())
     if not existing or existing["status"] == "deleted":
         raise HTTPException(404, "Monitor not found")
 
     updates: dict = {}
-    for field in ("name", "description", "search_spec", "frequency", "custom_cron",
+    if body.search_spec is not None:
+        body.search_spec = _check_spec(body.search_spec)
+    for field in ("name", "description", "search_spec", "frequency",
                   "notify_email", "notify_in_app"):
         val = getattr(body, field)
         if val is not None:
@@ -154,7 +173,7 @@ async def update_monitor(monitor_id: str, body: MonitorUpdate,
         return {"monitor": existing}
 
     row = (await db.table("monitors").update(updates)
-           .eq("id", monitor_id).execute()).data[0]
+           .eq("id", monitor_id).eq("user_id", user.id).execute()).data[0]
     return {"monitor": row}
 
 
@@ -162,7 +181,7 @@ async def update_monitor(monitor_id: str, body: MonitorUpdate,
 async def pause_monitor(monitor_id: str, user: CurrentUser = Depends(get_current_user)):
     db = await get_db()
     await _assert_owner(monitor_id, user.id)
-    await db.table("monitors").update({"status": "paused"}).eq("id", monitor_id).execute()
+    await db.table("monitors").update({"status": "paused", "pause_reason": "Paused by user"}).eq("id", monitor_id).eq("user_id", user.id).execute()
     return {"ok": True}
 
 
@@ -171,10 +190,13 @@ async def resume_monitor(monitor_id: str, user: CurrentUser = Depends(get_curren
     db = await get_db()
     mon = await _assert_owner(monitor_id, user.id)
     freq = mon.get("frequency", "daily")
+    if freq not in SUPPORTED_FREQUENCIES:
+        raise HTTPException(422, f"Change the frequency to one of {', '.join(SUPPORTED_FREQUENCIES)} before resuming.")
+    # Resume runs promptly instead of waiting a full interval.
     await db.table("monitors").update({
-        "status": "active",
-        "next_run_at": _next_run(freq),
-    }).eq("id", monitor_id).execute()
+        "status": "active", "pause_reason": None, "consecutive_failures": 0,
+        "next_run_at": datetime.now(timezone.utc).isoformat(),
+    }).eq("id", monitor_id).eq("user_id", user.id).execute()
     return {"ok": True}
 
 
@@ -183,14 +205,14 @@ async def delete_monitor(monitor_id: str, user: CurrentUser = Depends(get_curren
     db = await get_db()
     await _assert_owner(monitor_id, user.id)
     # Soft delete
-    await db.table("monitors").update({"status": "deleted"}).eq("id", monitor_id).execute()
+    await db.table("monitors").update({"status": "deleted"}).eq("id", monitor_id).eq("user_id", user.id).execute()
 
 
 async def _assert_owner(monitor_id: str, user_id: str) -> dict:
     db = await get_db()
-    row = (await db.table("monitors").select("id,status,frequency")
-           .eq("id", monitor_id).eq("user_id", user_id)
-           .maybe_single().execute()).data
+    row = data_of(await db.table("monitors").select("id,status,frequency")
+                  .eq("id", monitor_id).eq("user_id", user_id)
+                  .maybe_single().execute())
     if not row or row.get("status") == "deleted":
         raise HTTPException(404, "Monitor not found")
     return row

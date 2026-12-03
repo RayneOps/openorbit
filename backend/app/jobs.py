@@ -24,7 +24,14 @@ def _now() -> datetime:
 
 
 async def crawl_sources(priority: str | None = None) -> dict:
-    return {"results": await crawl_due_sources(priority)}
+    # With a dedicated browser worker, Playwright sources are left to it (see app/workers/browser_worker.py).
+    browser = False if get_settings().browser_worker_enabled else None
+    return {"results": await crawl_due_sources(priority, browser=browser)}
+
+
+async def crawl_browser_sources() -> dict:
+    """Browser-worker job: Playwright (JS) sources only."""
+    return {"results": await crawl_due_sources(None, browser=True)}
 
 
 async def search_discovery() -> dict:

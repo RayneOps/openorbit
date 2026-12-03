@@ -2,7 +2,7 @@ export function SetupScreen() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center px-6 py-16">
       <p className="eyebrow mb-3">Configuration required</p>
-      <h1 className="display text-5xl leading-none">RayneOps Hub needs Supabase.</h1>
+      <h1 className="display text-5xl leading-none">OpenOrbit needs Supabase.</h1>
       <p className="mt-4 text-sm text-muted">
         Set these environment variables for the frontend, then restart:
       </p>

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import CurrentUser, get_current_user
-from app.db import get_db
+from app.db import data_of, get_db
 
 router = APIRouter(tags=["workspaces"])
 
@@ -70,9 +70,9 @@ async def create_workspace(body: WorkspaceCreate, user: CurrentUser = Depends(ge
     }
     if body.project_id:
         # Verify the project belongs to the user
-        proj = (await db.table("projects").select("id")
+        proj = data_of(await db.table("projects").select("id")
                 .eq("id", body.project_id).eq("user_id", user.id)
-                .maybe_single().execute()).data
+                .maybe_single().execute())
         if not proj:
             raise HTTPException(404, "Project not found")
         payload["project_id"] = body.project_id
@@ -84,11 +84,11 @@ async def create_workspace(body: WorkspaceCreate, user: CurrentUser = Depends(ge
 @router.get("/workspaces/{workspace_id}")
 async def get_workspace(workspace_id: str, user: CurrentUser = Depends(get_current_user)):
     db = await get_db()
-    row = (await db.table("workspaces")
+    row = data_of(await db.table("workspaces")
            .select("*")
            .eq("id", workspace_id)
            .eq("owner_id", user.id)
-           .maybe_single().execute()).data
+           .maybe_single().execute())
     if not row:
         raise HTTPException(404, "Workspace not found")
     return {"workspace": row}
@@ -99,9 +99,9 @@ async def update_workspace(workspace_id: str, body: WorkspaceUpdate,
                            user: CurrentUser = Depends(get_current_user)):
     db = await get_db()
     # Verify ownership
-    existing = (await db.table("workspaces").select("id,is_default")
+    existing = data_of(await db.table("workspaces").select("id,is_default")
                 .eq("id", workspace_id).eq("owner_id", user.id)
-                .maybe_single().execute()).data
+                .maybe_single().execute())
     if not existing:
         raise HTTPException(404, "Workspace not found")
 
@@ -117,18 +117,18 @@ async def update_workspace(workspace_id: str, body: WorkspaceUpdate,
         return {"workspace": existing}
 
     row = (await db.table("workspaces").update(updates)
-           .eq("id", workspace_id).execute()).data[0]
+           .eq("id", workspace_id).eq("owner_id", user.id).execute()).data[0]
     return {"workspace": row}
 
 
 @router.delete("/workspaces/{workspace_id}", status_code=204)
 async def delete_workspace(workspace_id: str, user: CurrentUser = Depends(get_current_user)):
     db = await get_db()
-    row = (await db.table("workspaces").select("id,is_default,kind")
+    row = data_of(await db.table("workspaces").select("id,is_default,kind")
            .eq("id", workspace_id).eq("owner_id", user.id)
-           .maybe_single().execute()).data
+           .maybe_single().execute())
     if not row:
         raise HTTPException(404, "Workspace not found")
     if row.get("is_default"):
         raise HTTPException(400, "Cannot delete the default personal workspace")
-    await db.table("workspaces").delete().eq("id", workspace_id).execute()
+    await db.table("workspaces").delete().eq("id", workspace_id).eq("owner_id", user.id).execute()

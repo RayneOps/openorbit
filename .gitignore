@@ -1,23 +1,140 @@
-# secrets
-.env
-.env.*
-!.env.example
 
-# python
-__pycache__/
-*.pyc
-.venv/
-.pytest_cache/
-backend/storage/
+# ============================================================
+# OPENORBIT REPOSITORY ALLOWLIST
+# Only frontend, backend, root .gitignore and README are tracked
+# ============================================================
 
-# node
-node_modules/
-.next/
-frontend/next-env.d.ts
-*.tsbuildinfo
+/*
+!/frontend/
+!/backend/
+!/.gitignore
+!/README.md
 
-# os / editors
+# ============================================================
+# TELEGRAM - NEVER TRACK
+# Exclude the entire folder, including if recreated
+# ============================================================
+
+/Telegram Bots/
+**/Telegram Bots/
+Telegram Bots/
+
+# ============================================================
+# SECRETS AND ENVIRONMENT FILES
+# ============================================================
+
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+**/secrets/
+**/credentials/
+**/*secret*
+**/*credential*
+**/*private_key*
+**/*service-account*.json
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+
+# ============================================================
+# PYTHON - BACKEND
+# ============================================================
+
+**/__pycache__/
+**/*.py[cod]
+**/.venv/
+**/venv/
+**/env/
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/.tox/
+**/htmlcov/
+**/.coverage
+**/coverage.xml
+**/*.egg-info/
+**/wheels/
+**/site-packages/
+
+# Local runtime data
+/backend/storage/
+/backend/data/
+/backend/logs/
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+
+# ============================================================
+# NODE / NEXT.JS - FRONTEND
+# ============================================================
+
+**/node_modules/
+**/.next/
+**/out/
+**/dist/
+**/build/
+**/coverage/
+**/*.tsbuildinfo
+
+/frontend/next-env.d.ts
+
+# ============================================================
+# TEST OUTPUTS AND TEMPORARY ARTIFACTS
+# Keep actual test source files and useful fixtures tracked.
+# Ignore generated test results only.
+# ============================================================
+
+**/test-results/
+**/playwright-report/
+**/playwright/.cache/
+**/allure-results/
+**/allure-report/
+**/.nyc_output/
+**/junit.xml
+**/pytest-report.xml
+**/logs/
+**/*.log
+**/.tmp/
+**/tmp/
+
+# ============================================================
+# PERSONAL / MACHINE-SPECIFIC DATA
+# ============================================================
+
+**/profile.json
+**/resume*.pdf
+**/cv*.pdf
+**/*.resume.pdf
+**/learned_answers*.json
+**/browser-profile/
+**/browser-data/
+**/screenshots/
+**/downloads/
+
+# ============================================================
+# EDITORS AND OPERATING SYSTEM
+# ============================================================
+
 .DS_Store
+**/.DS_Store
 Thumbs.db
+**/Thumbs.db
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# ============================================================
+# LOCAL TOOL STATE
+# ============================================================
+
+.claude/worktrees/
+**/.claude/worktrees/
+.supabase/
+**/.supabase/

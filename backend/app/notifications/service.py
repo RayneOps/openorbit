@@ -22,7 +22,10 @@ async def _enqueue(user_id: str, prefs: dict | None, event: str, title: str, bod
     channels = ["in_app"]
     if prefs.get("email_enabled", True):
         channels.append("email")
-    if prefs.get("telegram_enabled") and prefs.get("telegram_chat_id"):
+    # Chat IDs are typed into the profile and never verified, so a user could direct messages to any
+    # chat that has started the bot. Disabled until Telegram account linking ships (Phase 3).
+    if (prefs.get("telegram_enabled") and prefs.get("telegram_chat_id")
+            and get_settings().telegram_notify_unverified_chat_ids):
         channels.append("telegram")
     if prefs.get("whatsapp_enabled") and prefs.get("whatsapp_number"):
         channels.append("whatsapp")
@@ -122,6 +125,10 @@ async def dispatch_pending(limit: int = 200) -> dict:
         pref = prefs.get(n["user_id"], {})
         address = {"email": emails.get(n["user_id"]), "telegram": pref.get("telegram_chat_id"),
                    "whatsapp": pref.get("whatsapp_number")}.get(n["channel"])
+        if n["channel"] == "telegram" and not get_settings().telegram_notify_unverified_chat_ids:
+            await db.table("notifications").update({"status": "skipped", "error": "telegram chat not verified"})                 .eq("id", n["id"]).execute()
+            stats["skipped"] += 1
+            continue
         if not provider or not provider.configured() or not address:
             reason = "provider not configured" if provider and not provider.configured() else "no address"
             await db.table("notifications").update({"status": "skipped", "error": reason}).eq("id", n["id"]).execute()

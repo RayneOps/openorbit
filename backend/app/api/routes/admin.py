@@ -43,7 +43,7 @@ async def system(_: CurrentUser = Depends(require_admin)):
 async def trigger_job(name: str, background: BackgroundTasks, user: CurrentUser = Depends(require_admin)):
     if name not in JOBS:
         raise HTTPException(404, "Unknown job")
-    background.add_task(run_job, name)
+    background.add_task(run_job, name, True)  # manual run bypasses the per-interval lease
     await log_event("scheduler", "info", "manual_trigger", f"{name} triggered by admin", user_id=user.id)
     return {"started": name}
 

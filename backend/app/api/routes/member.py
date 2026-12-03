@@ -47,7 +47,10 @@ async def match_batch(body: BatchMatchRequest, user: CurrentUser = Depends(get_c
     db = await get_db()
     profile = await load_profile(user.id)
     project = await load_project(user.id, body.project_id)
-    opps = (await db.table("opportunities").select(LIST_FIELDS).in_("id", body.opportunity_ids).execute()).data or []
+    q = db.table("opportunities").select(LIST_FIELDS).in_("id", body.opportunity_ids)
+    if not user.is_admin:  # service role bypasses RLS: enforce the same visibility rule here
+        q = q.in_("status", ["published", "expired"])
+    opps = (await q.execute()).data or []
     return {"matches": {o["id"]: match(profile, o, project).to_dict() for o in opps}}
 
 

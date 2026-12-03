@@ -156,12 +156,13 @@ export default function ProfilePage() {
         </fieldset>
 
         {prefs && (
-          <fieldset className="grid gap-6 sm:grid-cols-2">
+          <fieldset id="notifications" className="grid scroll-mt-20 gap-6 sm:grid-cols-2">
             <legend className="eyebrow mb-4 text-ink">Notifications</legend>
             <div className="space-y-3 text-sm">
               <label className="flex items-center gap-2"><input type="checkbox" className="accent-black" checked={prefs.email_enabled} onChange={(e) => setPrefs({ ...prefs, email_enabled: e.target.checked })} /> Email ({email})</label>
               <label className="flex items-center gap-2"><input type="checkbox" className="accent-black" checked={prefs.telegram_enabled} onChange={(e) => setPrefs({ ...prefs, telegram_enabled: e.target.checked })} /> Telegram</label>
               {prefs.telegram_enabled && <input className="field" placeholder="Telegram chat ID" value={prefs.telegram_chat_id ?? ""} onChange={(e) => setPrefs({ ...prefs, telegram_chat_id: e.target.value || null })} />}
+              {prefs.telegram_enabled && <p className="text-xs text-muted">Telegram delivery is paused until secure account linking is available. Your other channels are unaffected.</p>}
               <label className="flex items-center gap-2"><input type="checkbox" className="accent-black" checked={prefs.whatsapp_enabled} onChange={(e) => setPrefs({ ...prefs, whatsapp_enabled: e.target.checked })} /> WhatsApp</label>
               {prefs.whatsapp_enabled && <input className="field" placeholder="WhatsApp number, e.g. 2348012345678" value={prefs.whatsapp_number ?? ""} onChange={(e) => setPrefs({ ...prefs, whatsapp_number: e.target.value || null })} />}
               <p className="text-xs text-faint">Channels deliver only once the server has that provider configured.</p>

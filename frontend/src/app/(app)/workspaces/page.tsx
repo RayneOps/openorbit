@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useUser } from "@/components/UserProvider";
+import { api, ApiError } from "@/lib/api";
 import { CardSkeleton, PageHeader } from "@/components/ui";
 import { cn } from "@/lib/format";
 import { getSupabase } from "@/lib/supabase/client";
@@ -166,6 +167,22 @@ function ProjectWorkspaceCard({ project }: { project: Project }) {
 function CreateWorkspacePanel({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<WorkspaceKind>("startup");
   const [name, setName] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const create = async () => {
+    setSaving(true);
+    setMessage(null);
+    try {
+      await api("/workspaces", { method: "POST", body: JSON.stringify({ kind, name: name.trim() }) });
+      setMessage({ ok: true, text: `Workspace “${name.trim()}” created.` });
+      setName("");
+    } catch (err) {
+      setMessage({ ok: false, text: err instanceof ApiError ? err.message : "Could not create the workspace." });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const KINDS: WorkspaceKind[] = ["startup", "project", "research", "organization", "nonprofit"];
 
@@ -208,12 +225,15 @@ function CreateWorkspacePanel({ onClose }: { onClose: () => void }) {
         </div>
 
         <p className="rounded-sm bg-wash px-3 py-2 text-xs text-muted">
-          A {KIND_LABELS[kind].toLowerCase()} workspace includes its own profile, opportunities, monitors, applications, and agent tasks — all isolated from your personal workspace.
+          A {KIND_LABELS[kind].toLowerCase()} workspace groups the searches, monitors and agent tasks you assign to it. Separate profiles and team members per workspace are not available yet.
         </p>
 
         <div className="flex justify-end gap-2 pt-2 border-t border-hair">
           <button onClick={onClose} className="btn-ghost btn-sm">Cancel</button>
-          <button disabled={!name} className="btn-primary btn-sm">Create workspace</button>
+          {message && <p role="status" className={cn("mr-auto self-center text-xs", message.ok ? "text-muted" : "text-alert")}>{message.text}</p>}
+          <button onClick={create} disabled={!name.trim() || saving} className="btn-primary btn-sm">
+            {saving ? "Creating…" : "Create workspace"}
+          </button>
         </div>
       </div>
     </div>

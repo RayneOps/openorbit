@@ -1,5 +1,6 @@
 {
-  "name": "rayneops-hub",
+  "name": "openorbit-web",
+  "description": "OpenOrbit web app (a RayneOps product)",
   "version": "1.0.0",
   "private": true,
   "scripts": {
